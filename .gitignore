@@ -1,0 +1,45 @@
+# ----- Python -----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# ----- Virtual Env -----
+.venv/
+venv/
+ENV/
+env/
+
+# ----- Build / Dist -----
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ----- IDE / Editor -----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ----- OS -----
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ----- Project Local -----
+uploads/
+test_*.jpg
+test_*.png
+*_removed.*
+debug.log
+0faf12a6672949ccb0bd2074a83ab320_src.png
+2026-07-30 13 12 50.png
+
+# ----- Flask -----
+instance/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

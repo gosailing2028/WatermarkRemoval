@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Image Watermark Remover</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    background: #0f1115;
+    color: #e8eaed;
+    min-height: 100vh;
+  }
+  header {
+    padding: 20px 32px;
+    border-bottom: 1px solid #1f2229;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #12151c;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  header h1 span { color: #4f8cff; }
+  main { padding: 28px 32px 80px; max-width: 1400px; margin: 0 auto; }
+
+  .upload-card {
+    border: 2px dashed #2d3240;
+    border-radius: 14px;
+    padding: 48px 20px;
+    text-align: center;
+    background: #14171f;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .upload-card:hover, .upload-card.drag { border-color: #4f8cff; background: #161b28; }
+  .upload-card svg { width: 54px; height: 54px; color: #4f8cff; margin-bottom: 16px; }
+  .upload-card .t1 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+  .upload-card .t2 { color: #8a909c; font-size: 13px; }
+  #fileInput { display: none; }
+
+  .toolbar {
+    background: #14171f;
+    border: 1px solid #1f2229;
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .toolbar.hidden { display: none; }
+  .tool-group {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 8px;
+    background: #0f1115;
+    border-radius: 8px;
+    border: 1px solid #1f2229;
+  }
+  .tool-btn {
+    background: transparent;
+    border: none;
+    color: #e8eaed;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  .tool-btn:hover { background: #1c202b; }
+  .tool-btn.active { background: #4f8cff; color: #fff; }
+  .divider { width: 1px; height: 28px; background: #2a2e3a; margin: 0 2px; }
+  label.sz { color: #8a909c; font-size: 12px; margin-right: 6px; }
+  input[type="range"] { accent-color: #4f8cff; width: 130px; }
+  .sz-val { min-width: 38px; text-align: right; color: #e8eaed; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  .primary-btn {
+    background: linear-gradient(135deg, #4f8cff 0%, #3b6fe0 100%);
+    color: #fff;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .primary-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(79,140,255,0.35); }
+  .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+  .ghost-btn {
+    background: transparent;
+    border: 1px solid #2d3240;
+    color: #e8eaed;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ghost-btn:hover { border-color: #4f8cff; background: #161b28; }
+  .ghost-btn.danger { color: #ff6b6b; }
+  .ghost-btn.danger:hover { border-color: #ff6b6b; background: #1d1719; }
+
+  .workspace {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .workspace.active { display: grid; }
+  .panel {
+    background: #14171f;
+    border: 1px solid #1f2229;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 500px;
+  }
+  .panel-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid #1f2229;
+    font-size: 13px;
+    color: #8a909c;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .panel-head .title { color: #e8eaed; font-weight: 500; }
+  .panel-body {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0c10;
+    position: relative;
+    overflow: auto;
+    padding: 16px;
+  }
+  .canvas-wrap {
+    position: relative;
+    display: inline-block;
+    line-height: 0;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  #drawCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    cursor: crosshair;
+  }
+  .draw-rect #drawCanvas { cursor: crosshair; }
+  .draw-brush #drawCanvas { cursor: cell; }
+  .draw-erase #drawCanvas { cursor: not-allowed; }
+
+  .badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #1c202b;
+    color: #8a909c;
+    border: 1px solid #2a2e3a;
+  }
+  .badge.ok { color: #4ade80; border-color: #2d4a38; background: #15261d; }
+  .badge.loading { color: #fbbf24; border-color: #4a4128; background: #262216; }
+
+  #resultImg { max-width: 100%; max-height: 70vh; display: none; box-shadow: 0 8px 30px rgba(0,0,0,0.4); border-radius: 4px; }
+  .empty {
+    color: #5a6070;
+    font-size: 14px;
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .empty svg { width: 48px; height: 48px; opacity: 0.4; margin-bottom: 12px; }
+
+  .options {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-top: 14px;
+    padding: 12px 16px;
+    background: #14171f;
+    border: 1px solid #1f2229;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .options label { color: #8a909c; }
+  select {
+    background: #0f1115;
+    color: #e8eaed;
+    border: 1px solid #2a2e3a;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .auto-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1c202b;
+    border: 1px solid #2a2e3a;
+    color: #e8eaed;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+  .toast.err { border-color: #4a2828; background: #261a1a; color: #ff8a8a; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>✦</span> Image Watermark Remover</h1>
+  <div style="font-size:12px; color:#8a909c;">Powered by OpenCV Inpaint</div>
+</header>
+
+<main>
+
+  <div id="uploadArea" class="upload-card" onclick="document.getElementById('fileInput').click()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+    <div class="t1">Click or drag an image here to upload</div>
+    <div class="t2">JPG / PNG / WEBP / BMP supported, max 20MB</div>
+  </div>
+  <input id="fileInput" type="file" accept="image/*" />
+
+  <div id="toolbar" class="toolbar hidden">
+    <div class="tool-group">
+      <button class="tool-btn active" data-tool="rect">
+        🔲 Rectangle
+      </button>
+      <button class="tool-btn" data-tool="brush">
+        🖌 Brush
+      </button>
+      <button class="tool-btn" data-tool="erase">
+        🧹 Eraser
+      </button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="tool-group">
+      <label class="sz">Brush size</label>
+      <input id="sizeRange" type="range" min="2" max="80" value="15" />
+      <span class="sz-val" id="sizeVal">15</span>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="auto-group">
+      <button id="autoBtn" class="ghost-btn">⚡ Auto-detect light watermarks</button>
+      <div class="tool-group" style="padding:4px 6px;">
+        <label class="sz">Threshold</label>
+        <input id="threshRange" type="range" min="180" max="250" value="230" />
+        <span class="sz-val" id="threshVal">230</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <button id="clearBtn" class="ghost-btn danger">✕ Clear marks</button>
+
+    <button id="removeBtn" class="primary-btn">
+      <span>✨ Remove Watermark</span>
+    </button>
+  </div>
+
+  <div id="workspace" class="workspace">
+    <div class="panel">
+      <div class="panel-head">
+        <div class="title">Original · Mark watermark areas</div>
+        <span id="markBadge" class="badge">Not marked</span>
+      </div>
+      <div class="panel-body" id="workLeft">
+        <div class="empty" id="leftEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <div>Upload an image, then mark the watermark areas here</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="title">Result</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span id="resultBadge" class="badge">Waiting</span>
+          <a id="downloadBtn" class="ghost-btn" href="#" style="display:none; text-decoration:none;">⬇ Download</a>
+        </div>
+      </div>
+      <div class="panel-body">
+        <img id="resultImg" />
+        <div class="empty" id="rightEmpty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v4"/><path d="m5 8 7-6 7 6"/><rect x="3" y="10" width="18" height="12" rx="2"/></svg>
+          <div>After marking, click [Remove Watermark] top right</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="optionsBar" class="options hidden">
+    <label>Inpaint Algorithm</label>
+    <select id="methodSel">
+      <option value="telea">TELEA — Fast, good for small watermarks</option>
+      <option value="ns">NS — Smoother, better for large areas</option>
+    </select>
+    <label>Inpaint Radius</label>
+    <select id="radiusSel">
+      <option value="3">3 (Small)</option>
+      <option value="5" selected>5 (Medium)</option>
+      <option value="8">8 (Large)</option>
+      <option value="12">12 (Extra)</option>
+    </select>
+    <span style="color:#5a6070; font-size:12px;">Adjust and click [Remove Watermark] again to reprocess.</span>
+  </div>
+
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const uploadArea = $('uploadArea');
+const fileInput = $('fileInput');
+const toolbar = $('toolbar');
+const workspace = $('workspace');
+const optionsBar = $('optionsBar');
+const workLeft = $('workLeft');
+const drawCanvas = document.createElement('canvas');
+drawCanvas.id = 'drawCanvas';
+const bgImg = new Image();
+
+let state = {
+  fid: null,
+  imgW: 0, imgH: 0,
+  scale: 1,
+  tool: 'rect',
+  drawing: false,
+  startX: 0, startY: 0,
+  curX: 0, curY: 0,
+  drawings: [],
+  strokePts: [],
+  brushSize: 15,
+  hasResult: false
+};
+
+function toast(msg, isErr) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.toggle('err', !!isErr);
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function setTool(t) {
+  state.tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => {
+    b.classList.toggle('active', b.dataset.tool === t);
+  });
+  const wrap = workLeft.querySelector('.canvas-wrap');
+  if (wrap) {
+    wrap.classList.remove('draw-rect','draw-brush','draw-erase');
+    wrap.classList.add('draw-' + t);
+  }
+}
+
+document.querySelectorAll('[data-tool]').forEach(b => {
+  b.addEventListener('click', () => setTool(b.dataset.tool));
+});
+
+$('sizeRange').addEventListener('input', e => {
+  state.brushSize = +e.target.value;
+  $('sizeVal').textContent = state.brushSize;
+});
+$('threshRange').addEventListener('input', e => {
+  $('threshVal').textContent = e.target.value;
+});
+
+['dragenter','dragover'].forEach(ev => {
+  uploadArea.addEventListener(ev, e => { e.preventDefault(); uploadArea.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(ev => {
+  uploadArea.addEventListener(ev, e => { e.preventDefault(); uploadArea.classList.remove('drag'); });
+});
+uploadArea.addEventListener('drop', e => {
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    fileInput.files = e.dataTransfer.files;
+    handleFile(e.dataTransfer.files[0]);
+  }
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+async function handleFile(file) {
+  if (!file.type.startsWith('image/')) { toast('Please upload an image file', true); return; }
+  if (file.size > 20 * 1024 * 1024) { toast('Image exceeds 20MB limit', true); return; }
+
+  $('markBadge').className = 'badge loading';
+  $('markBadge').textContent = 'Uploading...';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
+    state.fid = data.fid;
+    state.imgW = data.width;
+    state.imgH = data.height;
+    state.drawings = [];
+    state.hasResult = false;
+
+    bgImg.onload = () => setupCanvas();
+    bgImg.src = URL.createObjectURL(file);
+
+    toolbar.classList.remove('hidden');
+    optionsBar.classList.remove('hidden');
+    workspace.classList.add('active');
+    $('resultImg').style.display = 'none';
+    $('rightEmpty').style.display = 'block';
+    $('downloadBtn').style.display = 'none';
+    $('resultBadge').className = 'badge';
+    $('resultBadge').textContent = 'Waiting';
+  } catch (e) {
+    toast(e.message || 'Upload failed', true);
+    $('markBadge').className = 'badge';
+    $('markBadge').textContent = 'Not marked';
+  }
+}
+
+function setupCanvas() {
+  const maxW = Math.min(workLeft.clientWidth - 40, 900);
+  const maxH = 650;
+  state.scale = Math.min(maxW / state.imgW, maxH / state.imgH, 1);
+  const dw = Math.round(state.imgW * state.scale);
+  const dh = Math.round(state.imgH * state.scale);
+
+  workLeft.querySelectorAll('*').forEach(n => n.remove());
+  const wrap = document.createElement('div');
+  wrap.className = 'canvas-wrap draw-' + state.tool;
+  const img = document.createElement('img');
+  img.src = bgImg.src;
+  img.style.width = dw + 'px';
+  img.style.height = dh + 'px';
+  img.style.display = 'block';
+  img.style.borderRadius = '4px';
+  wrap.appendChild(img);
+
+  drawCanvas.width = dw;
+  drawCanvas.height = dh;
+  drawCanvas.style.width = dw + 'px';
+  drawCanvas.style.height = dh + 'px';
+  wrap.appendChild(drawCanvas);
+  workLeft.appendChild(wrap);
+
+  bindCanvasEvents();
+  redraw();
+  $('markBadge').className = 'badge';
+  $('markBadge').textContent = 'Not marked';
+}
+
+function bindCanvasEvents() {
+  const getPos = (e) => {
+    const r = drawCanvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left), y: (e.clientY - r.top) };
+  };
+  const real = (x, y) => ({ x: x / state.scale, y: y / state.scale });
+
+  drawCanvas.onmousedown = (e) => {
+    if (e.button !== 0) return;
+    const p = getPos(e);
+    state.drawing = true;
+    state.startX = p.x; state.startY = p.y;
+    state.curX = p.x; state.curY = p.y;
+    if (state.tool === 'brush') {
+      state.strokePts = [real(p.x, p.y)];
+    } else if (state.tool === 'erase') {
+      state.strokePts = [real(p.x, p.y)];
+    }
+  };
+  drawCanvas.onmousemove = (e) => {
+    if (!state.drawing) return;
+    const p = getPos(e);
+    state.curX = p.x; state.curY = p.y;
+    if (state.tool === 'brush' || state.tool === 'erase') {
+      state.strokePts.push(real(p.x, p.y));
+    }
+    redraw();
+  };
+  const up = () => {
+    if (!state.drawing) return;
+    state.drawing = false;
+    if (state.tool === 'rect') {
+      const x1 = Math.min(state.startX, state.curX);
+      const y1 = Math.min(state.startY, state.curY);
+      const x2 = Math.max(state.startX, state.curX);
+      const y2 = Math.max(state.startY, state.curY);
+      if (x2 - x1 > 4 && y2 - y1 > 4) {
+        const r1 = real(x1, y1), r2 = real(x2, y2);
+        state.drawings.push({
+          type: 'rect',
+          x1: Math.round(r1.x), y1: Math.round(r1.y),
+          x2: Math.round(r2.x), y2: Math.round(r2.y)
+        });
+        updateMarkBadge();
+      }
+    } else if (state.tool === 'brush') {
+      if (state.strokePts.length >= 1) {
+        state.drawings.push({ type: 'stroke', size: state.brushSize / state.scale, points: state.strokePts.slice() });
+        updateMarkBadge();
+      }
+      state.strokePts = [];
+    } else if (state.tool === 'erase') {
+      if (state.strokePts.length >= 1) {
+        state.drawings.push({ type: 'erase', size: state.brushSize / state.scale, points: state.strokePts.slice() });
+        updateMarkBadge();
+      }
+      state.strokePts = [];
+    }
+    redraw();
+  };
+  drawCanvas.onmouseup = up;
+  drawCanvas.onmouseleave = up;
+}
+
+function updateMarkBadge() {
+  const b = $('markBadge');
+  if (state.drawings.length === 0) {
+    b.className = 'badge';
+    b.textContent = 'Not marked';
+  } else {
+    b.className = 'badge ok';
+    b.textContent = state.drawings.length + ' mark(s)';
+  }
+}
+
+function redraw() {
+  const ctx = drawCanvas.getContext('2d');
+  ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+
+  for (const d of state.drawings) {
+    if (d.type === 'rect') {
+      ctx.fillStyle = 'rgba(79,140,255,0.32)';
+      ctx.strokeStyle = '#4f8cff';
+      ctx.lineWidth = 2;
+      const x = d.x1 * state.scale, y = d.y1 * state.scale;
+      const w = (d.x2 - d.x1) * state.scale, h = (d.y2 - d.y1) * state.scale;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+    } else if (d.type === 'stroke') {
+      ctx.fillStyle = 'rgba(255,90,90,0.5)';
+      ctx.strokeStyle = 'rgba(255,90,90,0.7)';
+      ctx.lineWidth = d.size * state.scale * 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const pts = d.points;
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0].x * state.scale, pts[0].y * state.scale, d.size * state.scale, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * state.scale, pts[0].y * state.scale);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x * state.scale, pts[i].y * state.scale);
+        }
+        ctx.stroke();
+      }
+    } else if (d.type === 'erase') {
+      ctx.fillStyle = 'rgba(90,255,120,0.35)';
+      ctx.strokeStyle = 'rgba(90,255,120,0.6)';
+      ctx.lineWidth = d.size * state.scale * 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const pts = d.points;
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0].x * state.scale, pts[0].y * state.scale, d.size * state.scale, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * state.scale, pts[0].y * state.scale);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x * state.scale, pts[i].y * state.scale);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+
+  if (state.drawing) {
+    if (state.tool === 'rect') {
+      const x1 = Math.min(state.startX, state.curX);
+      const y1 = Math.min(state.startY, state.curY);
+      const x2 = Math.max(state.startX, state.curX);
+      const y2 = Math.max(state.startY, state.curY);
+      ctx.fillStyle = 'rgba(79,140,255,0.25)';
+      ctx.strokeStyle = '#4f8cff';
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 2;
+      ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+      ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      ctx.setLineDash([]);
+    } else if (state.tool === 'brush' || state.tool === 'erase') {
+      const pts = state.strokePts;
+      const color = state.tool === 'brush' ? 'rgba(255,90,90,0.5)' : 'rgba(90,255,120,0.35)';
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = (state.brushSize) * 2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0].x * state.scale, pts[0].y * state.scale, state.brushSize, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pts.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * state.scale, pts[0].y * state.scale);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x * state.scale, pts[i].y * state.scale);
+        }
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+$('clearBtn').addEventListener('click', () => {
+  state.drawings = [];
+  redraw();
+  updateMarkBadge();
+  toast('All marks cleared');
+});
+
+$('autoBtn').addEventListener('click', async () => {
+  if (!state.fid) return;
+  const th = +$('threshRange').value;
+  $('autoBtn').disabled = true;
+  $('autoBtn').textContent = 'Detecting...';
+  try {
+    const res = await fetch('/api/auto_mask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fid: state.fid, threshold: th })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    if (d.pixels === 0) {
+      toast('No light/white watermark detected. Please mark manually.', true);
+    } else {
+      toast(`Auto-detect done: ${d.pixels} pixels selected`);
+      await submitMask(d.pixels > 0);
+    }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $('autoBtn').disabled = false;
+    $('autoBtn').textContent = '⚡ Auto-detect light watermarks';
+  }
+});
+
+async function submitMask(sendDrawings) {
+  const body = { fid: state.fid };
+  if (sendDrawings) body.drawings = state.drawings;
+  await fetch('/api/mask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+$('removeBtn').addEventListener('click', async () => {
+  if (!state.fid) { toast('Please upload an image first', true); return; }
+  if (state.drawings.length === 0) { toast('Please mark at least one watermark area', true); return; }
+  const btn = $('removeBtn');
+  const rb = $('resultBadge');
+  btn.disabled = true;
+  btn.querySelector('span').textContent = 'Processing...';
+  rb.className = 'badge loading';
+  rb.textContent = 'Processing...';
+  try {
+    const res = await fetch('/api/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fid: state.fid,
+        drawings: state.drawings,
+        method: $('methodSel').value,
+        radius: +$('radiusSel').value
+      })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    const ts = '?t=' + Date.now();
+    $('resultImg').src = d.result_url + ts;
+    $('resultImg').style.display = 'block';
+    $('rightEmpty').style.display = 'none';
+    $('downloadBtn').href = d.download_url;
+    $('downloadBtn').style.display = 'inline-flex';
+    $('downloadBtn').textContent = '⬇ Download';
+    $('resultImg').onload = () => {
+      rb.className = 'badge ok';
+      rb.textContent = 'Done';
+    };
+    state.hasResult = true;
+    toast('Watermark removed');
+  } catch (e) {
+    toast(e.message, true);
+    rb.className = 'badge';
+    rb.textContent = 'Failed';
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('span').textContent = '✨ Remove Watermark';
+  }
+});
+
+setTool('rect');
+</script>
+</body>
+</html>
